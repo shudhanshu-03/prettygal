@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import axios from 'axios';
 import { useParams, Link } from 'react-router-dom';
 import { supabase, getProductImageUrl } from '../lib/supabaseClient';
 import ProductCard from '../components/ProductCard';
@@ -47,7 +48,7 @@ export default function CategoryView() {
 
   useEffect(() => {
     setLoading(true);
-    let url = `http://localhost:8000/api/products/?category=${categorySlug}`;
+    let url = `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api'}/products/?category=${categorySlug}`;
     if (selectedColor) url += `&color=${encodeURIComponent(selectedColor)}`;
     if (selectedSize) url += `&size=${encodeURIComponent(selectedSize)}`;
     if (selectedPrice) url += `&price=${encodeURIComponent(selectedPrice)}`;

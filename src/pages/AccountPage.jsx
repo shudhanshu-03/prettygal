@@ -12,6 +12,8 @@ import { useToast } from '../context/ToastContext';
 import { SkeletonOrderRow } from '../components/Skeletons';
 import { supabase } from '../lib/supabaseClient';
 
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+
 /* ── Status badge colours ─────────────────────────────────────────────────── */
 const STATUS = {
   pending:   { label: 'Pending',   cls: 'bg-amber-50   text-amber-700  border-amber-200'  },

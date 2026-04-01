@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+
 // ─── Context ─────────────────────────────────────────────────────────────────
 const AuthContext = createContext(null);
 

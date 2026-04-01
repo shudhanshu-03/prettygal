@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabaseClient';
 import { Check, ChevronRight, Lock, CreditCard, MapPin, ClipboardList } from 'lucide-react';
 
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+
 const STEPS = [
   { id: 1, label: 'Shipping',  icon: MapPin },
   { id: 2, label: 'Payment',   icon: CreditCard },
