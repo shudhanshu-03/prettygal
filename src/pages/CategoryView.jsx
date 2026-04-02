@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
 import { useParams, Link } from 'react-router-dom';
 import { supabase, getProductImageUrl } from '../lib/supabaseClient';
 import ProductCard from '../components/ProductCard';
@@ -46,42 +45,101 @@ export default function CategoryView() {
 
   const currentBanner = banners[categorySlug];
 
-  useEffect(() => {
-    setLoading(true);
-    let url = `${import.meta.env.VITE_API_URL || 'http://localhost:8000/api'}/products/?category=${categorySlug}`;
-    if (selectedColor) url += `&color=${encodeURIComponent(selectedColor)}`;
-    if (selectedSize) url += `&size=${encodeURIComponent(selectedSize)}`;
-    if (selectedPrice) url += `&price=${encodeURIComponent(selectedPrice)}`;
-    if (sortBy) url += `&sort=${encodeURIComponent(sortBy)}`;
+  const buildQuery = () => {
+    let query = supabase
+      .from('products')
+      .select('*, categories!inner(name, slug)', { count: 'exact' })
+      .eq('categories.slug', categorySlug);
 
-    // Fetch initial page of products for category
-    axios.get(url)
-      .then(res => {
-        // DRF Paginated response has 'results', 'next', 'count'
-        setProducts(res.data.results || []);
-        setNextPage(res.data.next);
-        setTotalCount(res.data.count || 0);
-        setLoading(false);
-      })
-      .catch(err => {
+    if (selectedColor) {
+      query = query.ilike('color', `%${selectedColor}%`);
+    }
+    if (selectedSize) {
+      query = query.ilike('size', `%${selectedSize}%`);
+    }
+    if (selectedPrice) {
+      if (selectedPrice === 'Under $100') {
+        query = query.lt('price', 100);
+      } else if (selectedPrice === '$100 - $300') {
+        query = query.gte('price', 100).lte('price', 300);
+      } else if (selectedPrice === 'Over $300') {
+        query = query.gt('price', 300);
+      }
+    }
+
+    if (sortBy) {
+      if (sortBy === 'Newest') {
+        query = query.order('created_at', { ascending: false });
+      } else if (sortBy === 'Price: Low to High') {
+        query = query.order('price', { ascending: true });
+      } else if (sortBy === 'Price: High to Low') {
+        query = query.order('price', { ascending: false });
+      } else {
+        query = query.order('id', { ascending: true });
+      }
+    } else {
+      query = query.order('id', { ascending: true });
+    }
+
+    return query;
+  };
+
+  useEffect(() => {
+    const fetchFirstPage = async () => {
+      setLoading(true);
+      try {
+        const query = buildQuery();
+        const { data, error, count } = await query.range(0, 11);
+
+        if (error) throw error;
+
+        setProducts((data || []).map(p => ({
+          ...p,
+          image: getProductImageUrl(p.image_url),
+          category_name: p.categories?.name
+        })));
+        setTotalCount(count || 0);
+
+        if (count > 12) setNextPage(1);
+        else setNextPage(null);
+      } catch (err) {
         console.error(err);
+      } finally {
         setLoading(false);
-      });
+      }
+    };
+
+    fetchFirstPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categorySlug, selectedColor, selectedSize, selectedPrice, sortBy]);
 
-  const handleLoadMore = () => {
+  const handleLoadMore = async () => {
     if (!nextPage) return;
     setLoadingMore(true);
-    axios.get(nextPage)
-      .then(res => {
-        setProducts(prev => [...prev, ...(res.data.results || [])]);
-        setNextPage(res.data.next);
-        setLoadingMore(false);
-      })
-      .catch(err => {
-        console.error(err);
-        setLoadingMore(false);
-      });
+    try {
+      const start = nextPage * 12;
+      const end = start + 11;
+      const query = buildQuery();
+      const { data, error, count } = await query.range(start, end);
+
+      if (error) throw error;
+
+      setProducts(prev => [
+        ...prev,
+        ...(data || []).map(p => ({
+          ...p,
+          image: getProductImageUrl(p.image_url),
+          category_name: p.categories?.name
+        }))
+      ]);
+
+      if (count > end + 1) setNextPage(nextPage + 1);
+      else setNextPage(null);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   if (loading) return (

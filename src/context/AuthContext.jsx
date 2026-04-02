@@ -1,131 +1,106 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
-
 // ─── Context ─────────────────────────────────────────────────────────────────
 const AuthContext = createContext(null);
 
 // ─── Provider ────────────────────────────────────────────────────────────────
 export function AuthProvider({ children }) {
-  const [user, setUser]   = useState(null);   // { id, first_name, last_name, email }
-  const [token, setToken] = useState(null);   // JWT access token string
-  const [loading, setLoading] = useState(true); // hydrating from localStorage
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(null); // Supabase session access_token
+  const [loading, setLoading] = useState(true);
 
-  // ── Hydrate from localStorage on mount ───────────────────────────────────
-  useEffect(() => {
-    try {
-      const savedToken = localStorage.getItem('pg_access');
-      const savedUser  = localStorage.getItem('pg_user');
-      if (savedToken && savedUser) {
-        setToken(savedToken);
-        setUser(JSON.parse(savedUser));
-      }
-    } catch {
-      // Corrupt storage — clear it
-      localStorage.removeItem('pg_access');
-      localStorage.removeItem('pg_user');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // ── Persist whenever token / user changes ────────────────────────────────
-  const _persist = (accessToken, userData) => {
-    if (accessToken && userData) {
-      localStorage.setItem('pg_access', accessToken);
-      localStorage.setItem('pg_user',   JSON.stringify(userData));
-    } else {
-      localStorage.removeItem('pg_access');
-      localStorage.removeItem('pg_user');
-    }
-    setToken(accessToken);
-    setUser(userData);
+  // Map Supabase user to our standard format, but include user_metadata for compatibility
+  const normalizeUser = (supabaseUser) => {
+    if (!supabaseUser) return null;
+    return {
+      id: supabaseUser.id,
+      email: supabaseUser.email,
+      first_name: supabaseUser.user_metadata?.first_name || '',
+      last_name: supabaseUser.user_metadata?.last_name || '',
+      user_metadata: supabaseUser.user_metadata
+    };
   };
 
+  useEffect(() => {
+    // Initial fetch of session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        setToken(session.access_token);
+        setUser(normalizeUser(session.user));
+      }
+      setLoading(false);
+    });
+
+    // Listen for auth changes (login, logout, token refresh, auto rehydration)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        setToken(session.access_token);
+        setUser(normalizeUser(session.user));
+      } else {
+        setToken(null);
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return () => subscription?.unsubscribe();
+  }, []);
+
   // ── Login ─────────────────────────────────────────────────────────────────
-  // SimpleJWT's TokenObtainPairView expects { username, password }.
-  // We use email as username, but we send it under the 'username' key.
   const login = useCallback(async (email, password) => {
-    const res = await fetch(`${API}/login/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: email.toLowerCase(), password }),
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
     });
-
-    const data = await res.json();
-    if (!res.ok) {
-      // Normalise error to a readable string
-      const msg = data?.detail
-        || data?.non_field_errors?.[0]
-        || 'Invalid email or password.';
-      throw new Error(msg);
+    if (error) {
+      throw new Error(error.message);
     }
-
-    // Fetch profile with the new token
-    const meRes = await fetch(`${API}/me/`, {
-      headers: { Authorization: `Bearer ${data.access}` },
-    });
-    const me = await meRes.json();
-    _persist(data.access, me);
+    const normalizedUser = normalizeUser(data.user);
     window.dispatchEvent(new CustomEvent('pg:toast', {
-      detail: { message: `Welcome back, ${me.first_name || 'there'} ✓` }
+      detail: { message: `Welcome back, ${normalizedUser.first_name || 'there'} ✓` }
     }));
-    return me;
+    return normalizedUser;
   }, []);
 
   // ── Register ──────────────────────────────────────────────────────────────
   const register = useCallback(async ({ firstName, lastName, email, password }) => {
-    const res = await fetch(`${API}/register/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        first_name: firstName,
-        last_name:  lastName,
-        email,
-        password,
-      }),
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          first_name: firstName,
+          last_name: lastName,
+        }
+      }
     });
-
-    const data = await res.json();
-    if (!res.ok) {
-      // DRF validation errors are field-keyed dicts
-      const firstField = Object.keys(data)[0];
-      const msg = Array.isArray(data[firstField]) ? data[firstField][0] : String(data[firstField]);
-      throw new Error(msg || 'Registration failed. Please try again.');
+    if (error) {
+      throw new Error(error.message);
     }
-
-    _persist(data.access, data.user);
+    const normalizedUser = normalizeUser(data.user);
     window.dispatchEvent(new CustomEvent('pg:toast', {
       detail: { message: 'Account created — welcome! ✓' }
     }));
-    return data.user;
+    return normalizedUser;
   }, []);
 
   // ── Logout ────────────────────────────────────────────────────────────────
-  const logout = useCallback(() => {
-    _persist(null, null);
+  const logout = useCallback(async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) console.error("Error signing out:", error.message);
   }, []);
 
   // ── Update Profile ────────────────────────────────────────────────────────
   const updateProfile = useCallback(async ({ firstName, lastName }) => {
-    if (!token) throw new Error('Not authenticated.');
-    const res = await fetch(`${API}/me/`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ first_name: firstName, last_name: lastName }),
+    const { data, error } = await supabase.auth.updateUser({
+      data: { first_name: firstName, last_name: lastName }
     });
-    const data = await res.json();
-    if (!res.ok) {
-      const msg = data?.detail || Object.values(data)[0]?.[0] || 'Update failed.';
-      throw new Error(msg);
+    if (error) {
+      throw new Error(error.message);
     }
-    _persist(token, data);   // update state + localStorage with fresh server data
-    return data;
-  }, [token]);
+    return normalizeUser(data.user);
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateProfile }}>

@@ -303,27 +303,35 @@ function OrderRow({ order }) {
 /* ═══════════════════════════════════════════════════════════════════════════
    ORDERS TAB
 ═══════════════════════════════════════════════════════════════════════════ */
-function OrdersTab({ token }) {
+function OrdersTab({ user }) {
   const [orders, setOrders]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
 
   const fetchOrders = useCallback(async () => {
+    if (!user?.id) return;
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${API}/orders/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error('Failed to load orders.');
-      const data = await res.json();
-      setOrders(data);
+      const { data, error: sbError } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          items:order_items (
+            id, product_id, product_name, product_image_url, color, size, unit_price, quantity, line_total
+          )
+        `)
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (sbError) throw sbError;
+      setOrders(data || []);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [user?.id]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
 
@@ -607,7 +615,7 @@ export default function AccountPage() {
             {/* Content */}
             <div>
               {activeTab === 'profile'  && <ProfileTab user={user} token={token} updateProfile={updateProfile} />}
-              {activeTab === 'orders'   && <OrdersTab  token={token} />}
+              {activeTab === 'orders'   && <OrdersTab  user={user} />}
               {activeTab === 'wishlist' && <WishlistTab />}
               {activeTab === 'settings' && <SettingsTab />}
             </div>

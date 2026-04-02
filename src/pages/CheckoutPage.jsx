@@ -188,50 +188,69 @@ export default function CheckoutPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // ── Place order ────────────────────────────────────────────────────────────
   const placeOrder = async () => {
     setLoading(true);
     setError('');
     try {
+      if (!user) throw new Error('You must be logged in to place an order.');
+
       const last4 = payment.card_number.replace(/\s/g, '').slice(-4);
-      const payload = {
-        ...shipping,
-        payment_last4: last4,
-        items: items.map(item => ({
-          product_id:        item.id,
-          product_name:      item.name,
-          product_image_url: item.image || '',
-          color:             item.color || '',
-          size:              item.size  || '',
-          unit_price:        parseFloat(item.price),
-          quantity:          item.quantity,
-        })),
-      };
+      const orderNumber = `ORD-${Math.floor(100000 + Math.random() * 900000)}`;
+      const shippingCost = 0; // Complimentary shipping
+      const totalCost = subtotal + shippingCost;
 
-      const res = await fetch(`${API}/orders/`, {
-        method:  'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization:  `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+      // 1. Insert Order
+      const { data: orderData, error: orderError } = await supabase
+        .from('orders')
+        .insert({
+          user_id: user.id,
+          order_number: orderNumber,
+          status: 'pending',
+          full_name: shipping.full_name,
+          email: shipping.email,
+          phone: shipping.phone || null,
+          address_line1: shipping.address_line1,
+          address_line2: shipping.address_line2 || null,
+          city: shipping.city,
+          postal_code: shipping.postal_code,
+          country: shipping.country,
+          payment_last4: last4,
+          subtotal: subtotal,
+          shipping_cost: shippingCost,
+          total: totalCost
+        })
+        .select()
+        .single();
+        
+      if (orderError) throw orderError;
+      
+      // 2. Insert Order Items
+      const orderItems = items.map(item => ({
+        order_id: orderData.id,
+        product_id: item.id,
+        product_name: item.name,
+        product_image_url: item.image || null,
+        color: item.color || null,
+        size: item.size || null,
+        unit_price: parseFloat(item.price),
+        quantity: item.quantity,
+        line_total: parseFloat(item.price) * item.quantity
+      }));
 
-      const data = await res.json();
-      if (!res.ok) {
-        const firstKey = Object.keys(data)[0];
-        const msg = Array.isArray(data[firstKey]) ? data[firstKey][0] : (data?.detail || 'Something went wrong. Please try again.');
-        throw new Error(msg);
-      }
+      const { error: itemsError } = await supabase
+        .from('order_items')
+        .insert(orderItems);
+
+      if (itemsError) throw itemsError;
 
       clearCart();
       navigate('/order-confirmation', {
         state: {
-          orderNumber: data.order_number,
-          orderId:     data.id,
-          items:       items,
-          subtotal:    subtotal,
-          shipping:    shipping,
+          orderNumber: orderNumber,
+          orderId: orderData.id,
+          items: items,
+          subtotal: subtotal,
+          shipping: shipping,
         },
         replace: true,
       });
