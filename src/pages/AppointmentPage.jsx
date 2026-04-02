@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { Calendar, Clock, MapPin, Scissors, Sparkles, ShoppingBag } from 'lucide-react';
+import { supabase } from '../lib/supabaseClient';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 
 const BOUTIQUES = [
   { id: 'mumbai', name: 'Pretty Gal Flagship – Mumbai (Colaba)', address: 'Heritage House, Nariman Point' },
@@ -17,6 +20,10 @@ const SERVICES = [
 
 export default function AppointmentPage() {
   const [step, setStep] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  
   const [formData, setFormData] = useState({
     boutique: '',
     service: '',
@@ -29,14 +36,38 @@ export default function AppointmentPage() {
   const nextStep = () => setStep(prev => prev + 1);
   const prevStep = () => setStep(prev => prev - 1);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    nextStep(); // Go to success step
+    setIsSubmitting(true);
+    
+    try {
+      const { error } = await supabase
+        .from('appointments')
+        .insert({
+          boutique: formData.boutique,
+          service: formData.service,
+          appointment_date: formData.date,
+          appointment_time: formData.time,
+          name: formData.name,
+          email: formData.email,
+          user_id: user ? user.id : null,
+        });
+
+      if (error) throw error;
+      
+      nextStep(); // Go to success step
+    } catch (error) {
+      console.error('Error booking appointment:', error);
+      showToast('There was an issue booking your appointment. Please try again.', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSelect = (field, value) => {
     setFormData({ ...formData, [field]: value });
   };
+
 
   return (
     <div className="bg-white min-h-screen pt-32 pb-20 px-6 sm:px-12 lg:px-24 pg-page-enter">
@@ -189,11 +220,11 @@ export default function AppointmentPage() {
                   Back
                 </button>
                 <button
-                  disabled={!formData.date || !formData.time || !formData.name || !formData.email}
+                  disabled={isSubmitting || !formData.date || !formData.time || !formData.name || !formData.email}
                   onClick={handleSubmit}
                   className="px-12 py-4 bg-black text-white text-[10px] font-semibold uppercase tracking-[0.3em] hover:bg-gray-800 transition-all disabled:bg-gray-200 disabled:cursor-not-allowed"
                 >
-                  Confirm Request
+                  {isSubmitting ? 'Confirming...' : 'Confirm Request'}
                 </button>
               </div>
             </div>

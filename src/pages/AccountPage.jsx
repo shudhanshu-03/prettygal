@@ -12,7 +12,6 @@ import { useToast } from '../context/ToastContext';
 import { SkeletonOrderRow } from '../components/Skeletons';
 import { supabase } from '../lib/supabaseClient';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
 /* ── Status badge colours ─────────────────────────────────────────────────── */
 const STATUS = {
@@ -470,40 +469,251 @@ function WishlistTab() {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   SETTINGS TAB (placeholder)
+   SETTINGS TAB
 ═══════════════════════════════════════════════════════════════════════════ */
-function SettingsTab() {
+function SettingsTab({ user }) {
+  const [activeSection, setActiveSection] = useState(null);
+  
+  // -- Password State --
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdLoading, setPwdLoading] = useState(false);
+  const [pwdError, setPwdError] = useState('');
+  
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (password !== confirmPassword) {
+      setPwdError("Passwords do not match"); return;
+    }
+    if (password.length < 6) {
+      setPwdError("Password must be at least 6 characters"); return;
+    }
+    setPwdLoading(true); setPwdError('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      window.dispatchEvent(new CustomEvent('pg:toast', { detail: { message: 'Password updated successfully ✓' } }));
+      setActiveSection(null); setPassword(''); setConfirmPassword('');
+    } catch (err) {
+      setPwdError(err.message);
+    } finally {
+      setPwdLoading(false);
+    }
+  };
+
+  // -- Notifications State --
+  const [emailNotif, setEmailNotif] = useState(user?.user_metadata?.notifications_email ?? true);
+  const [smsNotif, setSmsNotif] = useState(user?.user_metadata?.notifications_sms ?? false);
+  const [notifLoading, setNotifLoading] = useState(false);
+
+  const handleNotificationsSubmit = async () => {
+    setNotifLoading(true);
+    try {
+      await supabase.auth.updateUser({
+        data: { notifications_email: emailNotif, notifications_sms: smsNotif }
+      });
+      window.dispatchEvent(new CustomEvent('pg:toast', { detail: { message: 'Preferences updated ✓' } }));
+      setActiveSection(null);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setNotifLoading(false);
+    }
+  };
+
+  // -- Address Book State --
+  const [addresses, setAddresses] = useState([]);
+  const [showAddrForm, setShowAddrForm] = useState(false);
+  const [addrForm, setAddrForm] = useState({ id: null, full_name: '', address_line1: '', address_line2: '', city: '', postal_code: '', country: '', is_default: false });
+
+  const fetchAddresses = useCallback(async () => {
+    if (!user) return;
+    try {
+      const { data } = await supabase.from('addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false });
+      setAddresses(data || []);
+    } catch (err) { console.error(err); }
+  }, [user]);
+
+  useEffect(() => {
+    if (activeSection === 'addresses') fetchAddresses();
+  }, [activeSection, fetchAddresses]);
+
+  const saveAddress = async (e) => {
+    e.preventDefault();
+    try {
+      if (addrForm.is_default) {
+        await supabase.from('addresses').update({ is_default: false }).eq('user_id', user.id);
+      }
+      const payload = { ...addrForm, user_id: user.id };
+      if (payload.id) {
+        await supabase.from('addresses').update(payload).eq('id', payload.id);
+      } else {
+        delete payload.id;
+        await supabase.from('addresses').insert(payload);
+      }
+      setShowAddrForm(false);
+      setAddrForm({ id: null, full_name: '', address_line1: '', address_line2: '', city: '', postal_code: '', country: '', is_default: false });
+      fetchAddresses();
+      window.dispatchEvent(new CustomEvent('pg:toast', { detail: { message: 'Address saved ✓' } }));
+    } catch (err) { console.error(err); }
+  };
+
+  const deleteAddress = async (id) => {
+    if (!window.confirm("Delete this address?")) return;
+    try {
+      await supabase.from('addresses').delete().eq('id', id);
+      fetchAddresses();
+    } catch (err) { console.error(err); }
+  };
+
+  const toggleSection = (sec) => setActiveSection(prev => prev === sec ? null : sec);
+
   return (
-    <div className="max-w-xl">
-      <div className="border border-gray-100 divide-y divide-gray-100">
-        <div className="px-6 py-5 flex items-center justify-between">
+    <div className="max-w-2xl bg-white border border-gray-100">
+      
+      {/* 1. Password */}
+      <div className="border-b border-gray-100">
+        <button className="w-full px-6 py-5 flex items-center justify-between text-left hover:bg-gray-50 focus:outline-none" onClick={() => toggleSection('password')}>
           <div>
             <p className="text-sm font-semibold tracking-wide text-gray-800">Password</p>
             <p className="text-xs text-gray-400 mt-0.5 tracking-wide">Change your account password</p>
           </div>
-          <span className="text-[10px] font-semibold tracking-widest uppercase text-gray-300 border border-gray-200 px-3 py-1.5 rounded-full">
-            Coming Soon
-          </span>
-        </div>
-        <div className="px-6 py-5 flex items-center justify-between">
+          {activeSection === 'password' ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+        </button>
+        {activeSection === 'password' && (
+          <div className="px-6 pb-6 pt-2 bg-[#fafafa]">
+            <form onSubmit={handlePasswordSubmit} className="space-y-4 max-w-sm">
+              <div>
+                <label className="block text-[10px] uppercase tracking-widest text-gray-500 mb-2">New Password</label>
+                <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full bg-transparent border-gray-300 focus:border-black focus:ring-0 text-sm py-2 px-0 border-t-0 border-x-0" />
+              </div>
+              <div>
+                <label className="block text-[10px] uppercase tracking-widest text-gray-500 mb-2">Confirm Password</label>
+                <input type="password" required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="w-full bg-transparent border-gray-300 focus:border-black focus:ring-0 text-sm py-2 px-0 border-t-0 border-x-0" />
+              </div>
+              {pwdError && <p className="text-xs text-red-600">{pwdError}</p>}
+              <button type="submit" disabled={pwdLoading} className="mt-4 px-6 py-2 bg-black text-white text-[10px] uppercase tracking-widest hover:bg-gray-800">
+                {pwdLoading ? 'Saving...' : 'Update Password'}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+
+      {/* 2. Notifications */}
+      <div className="border-b border-gray-100">
+        <button className="w-full px-6 py-5 flex items-center justify-between text-left hover:bg-gray-50 focus:outline-none" onClick={() => toggleSection('notifications')}>
           <div>
             <p className="text-sm font-semibold tracking-wide text-gray-800">Notifications</p>
-            <p className="text-xs text-gray-400 mt-0.5 tracking-wide">Manage email preferences</p>
+            <p className="text-xs text-gray-400 mt-0.5 tracking-wide">Manage email and SMS preferences</p>
           </div>
-          <span className="text-[10px] font-semibold tracking-widest uppercase text-gray-300 border border-gray-200 px-3 py-1.5 rounded-full">
-            Coming Soon
-          </span>
-        </div>
-        <div className="px-6 py-5 flex items-center justify-between">
+          {activeSection === 'notifications' ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+        </button>
+        {activeSection === 'notifications' && (
+          <div className="px-6 pb-6 pt-2 bg-[#fafafa]">
+            <div className="space-y-4 max-w-sm">
+              <label className="flex items-center gap-3">
+                <input type="checkbox" checked={emailNotif} onChange={e => setEmailNotif(e.target.checked)} className="text-black focus:ring-black rounded-sm" />
+                <span className="text-sm text-gray-700">Receive Email Notifications (Orders, Promos)</span>
+              </label>
+              <label className="flex items-center gap-3">
+                <input type="checkbox" checked={smsNotif} onChange={e => setSmsNotif(e.target.checked)} className="text-black focus:ring-black rounded-sm" />
+                <span className="text-sm text-gray-700">Receive SMS Updates</span>
+              </label>
+              <button onClick={handleNotificationsSubmit} disabled={notifLoading} className="mt-4 px-6 py-2 bg-black text-white text-[10px] uppercase tracking-widest hover:bg-gray-800">
+                {notifLoading ? 'Saving...' : 'Save Preferences'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 3. Address Book */}
+      <div>
+        <button className="w-full px-6 py-5 flex items-center justify-between text-left hover:bg-gray-50 focus:outline-none" onClick={() => toggleSection('addresses')}>
           <div>
             <p className="text-sm font-semibold tracking-wide text-gray-800">Address Book</p>
-            <p className="text-xs text-gray-400 mt-0.5 tracking-wide">Save your delivery addresses</p>
+            <p className="text-xs text-gray-400 mt-0.5 tracking-wide">Save and manage delivery addresses</p>
           </div>
-          <span className="text-[10px] font-semibold tracking-widest uppercase text-gray-300 border border-gray-200 px-3 py-1.5 rounded-full">
-            Coming Soon
-          </span>
-        </div>
+          {activeSection === 'addresses' ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+        </button>
+        {activeSection === 'addresses' && (
+          <div className="px-6 pb-6 pt-2 bg-[#fafafa]">
+            {!showAddrForm ? (
+              <div>
+                {addresses.length === 0 ? (
+                  <p className="text-sm text-gray-500 mb-4">No addresses saved yet.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                    {addresses.map(a => (
+                      <div key={a.id} className="border border-gray-200 p-4 bg-white relative group">
+                        {a.is_default && <span className="absolute top-4 right-4 text-[9px] uppercase tracking-widest bg-gray-100 px-2 py-1">Default</span>}
+                        <p className="font-semibold text-sm mb-1">{a.full_name}</p>
+                        <p className="text-xs text-gray-600">{a.address_line1}</p>
+                        {a.address_line2 && <p className="text-xs text-gray-600">{a.address_line2}</p>}
+                        <p className="text-xs text-gray-600">{a.city}, {a.postal_code}</p>
+                        <p className="text-xs text-gray-600">{a.country}</p>
+                        <div className="mt-4 flex gap-4 text-[10px] uppercase tracking-widest font-semibold text-gray-400">
+                          <button onClick={() => { setAddrForm(a); setShowAddrForm(true); }} className="hover:text-black">Edit</button>
+                          <button onClick={() => deleteAddress(a.id)} className="hover:text-red-600">Delete</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button onClick={() => { setAddrForm({ id: null, full_name: '', address_line1: '', address_line2: '', city: '', postal_code: '', country: '', is_default: false }); setShowAddrForm(true); }} className="px-6 py-2 border border-black text-black text-[10px] uppercase tracking-widest hover:bg-black hover:text-white transition-colors">
+                  Add New Address
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={saveAddress} className="space-y-4 max-w-lg bg-white p-6 border border-gray-200">
+                <h3 className="text-sm font-semibold mb-4 uppercase tracking-widest">{addrForm.id ? 'Edit Address' : 'New Address'}</h3>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest text-gray-500 mb-1">Full Name</label>
+                  <input type="text" required value={addrForm.full_name} onChange={e => setAddrForm({...addrForm, full_name: e.target.value})} className="w-full bg-transparent border-gray-300 focus:border-black focus:ring-0 text-sm py-2 px-0 border-t-0 border-x-0" />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest text-gray-500 mb-1">Address Line 1</label>
+                  <input type="text" required value={addrForm.address_line1} onChange={e => setAddrForm({...addrForm, address_line1: e.target.value})} className="w-full bg-transparent border-gray-300 focus:border-black focus:ring-0 text-sm py-2 px-0 border-t-0 border-x-0" />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest text-gray-500 mb-1">Address Line 2 (Optional)</label>
+                  <input type="text" value={addrForm.address_line2} onChange={e => setAddrForm({...addrForm, address_line2: e.target.value})} className="w-full bg-transparent border-gray-300 focus:border-black focus:ring-0 text-sm py-2 px-0 border-t-0 border-x-0" />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] uppercase tracking-widest text-gray-500 mb-1">City</label>
+                    <input type="text" required value={addrForm.city} onChange={e => setAddrForm({...addrForm, city: e.target.value})} className="w-full bg-transparent border-gray-300 focus:border-black focus:ring-0 text-sm py-2 px-0 border-t-0 border-x-0" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] uppercase tracking-widest text-gray-500 mb-1">Postal Code</label>
+                    <input type="text" required value={addrForm.postal_code} onChange={e => setAddrForm({...addrForm, postal_code: e.target.value})} className="w-full bg-transparent border-gray-300 focus:border-black focus:ring-0 text-sm py-2 px-0 border-t-0 border-x-0" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-widest text-gray-500 mb-1">Country</label>
+                  <input type="text" required value={addrForm.country} onChange={e => setAddrForm({...addrForm, country: e.target.value})} className="w-full bg-transparent border-gray-300 focus:border-black focus:ring-0 text-sm py-2 px-0 border-t-0 border-x-0" />
+                </div>
+                <div className="pt-2">
+                  <label className="flex items-center gap-3">
+                    <input type="checkbox" checked={addrForm.is_default} onChange={e => setAddrForm({...addrForm, is_default: e.target.checked})} className="text-black focus:ring-black rounded-sm" />
+                    <span className="text-sm text-gray-700">Set as default address</span>
+                  </label>
+                </div>
+                <div className="flex gap-4 pt-4 border-t border-gray-100">
+                  <button type="submit" className="px-6 py-2 bg-black text-white text-[10px] uppercase tracking-widest hover:bg-gray-800">
+                    Save Address
+                  </button>
+                  <button type="button" onClick={() => setShowAddrForm(false)} className="px-6 py-2 text-gray-500 text-[10px] uppercase tracking-widest hover:text-black">
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </div>
+
     </div>
   );
 }
