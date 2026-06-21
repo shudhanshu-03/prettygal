@@ -29,7 +29,7 @@ export default function Home() {
           transition={{ duration: 2.5, ease: [0.22, 1, 0.36, 1] }}
           src={imgHeritageHero}
           alt="Pretty Gal Heritage"
-          className="absolute inset-0 w-full h-full object-cover object-top sm:object-center pt-24 sm:pt-0"
+          className="absolute inset-0 w-full h-full object-cover object-top pt-24 sm:pt-0"
         />
 
         {/* LV-style Cinematic Typography: Centered at Bottom */}
