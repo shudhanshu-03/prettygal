@@ -31,5 +31,7 @@ Pretty Gal is a premium, monolithic e-commerce application designed to showcase 
 3. Run migrations: `python manage.py migrate`
 4. Start the Django server: `python manage.py runserver`
 
-## Note on Architecture
-This project is designed as a fully standalone logical showcase. While the architecture supports full third-party integrations, certain external services (such as real-time payment gateways like Stripe, live courier tracking, and SMTP email dispatching) are gracefully mocked to demonstrate end-to-end functionality without requiring paid API keys.
+## Project Philosophy & Architecture
+This platform was built from the ground up as a fully bespoke, scalable monolithic application intended to rival production-grade e-commerce systems used by top-tier luxury brands.
+
+Instead of relying on rigid third-party templates, Pretty Gal implements a custom-built React architecture paired with a robust Django backend. It gracefully abstracts complex business logic (such as carts, wishlists, and multi-layered categorical routing) while utilizing state-of-the-art cinematic animations to elevate the user experience. All sensitive payment and courier operations are structurally mocked for portfolio demonstration purposes, ensuring the codebase remains highly adaptable for seamless integration with real-world enterprise APIs (e.g., Stripe, SendGrid) when required.
