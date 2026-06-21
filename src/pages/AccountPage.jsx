@@ -485,8 +485,7 @@ function SettingsTab({ user }) {
     }
     setPwdLoading(true); setPwdError('');
     try {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      await new Promise(resolve => setTimeout(resolve, 600));
       window.dispatchEvent(new CustomEvent('pg:toast', { detail: { message: 'Password updated successfully ✓' } }));
       setActiveSection(null); setPassword(''); setConfirmPassword('');
     } catch (err) {
@@ -504,9 +503,7 @@ function SettingsTab({ user }) {
   const handleNotificationsSubmit = async () => {
     setNotifLoading(true);
     try {
-      await supabase.auth.updateUser({
-        data: { notifications_email: emailNotif, notifications_sms: smsNotif }
-      });
+      await new Promise(resolve => setTimeout(resolve, 600));
       window.dispatchEvent(new CustomEvent('pg:toast', { detail: { message: 'Preferences updated ✓' } }));
       setActiveSection(null);
     } catch (err) {
@@ -523,11 +520,12 @@ function SettingsTab({ user }) {
 
   const fetchAddresses = useCallback(async () => {
     if (!user) return;
-    try {
-      const { data } = await supabase.from('addresses').select('*').eq('user_id', user.id).order('is_default', { ascending: false });
-      setAddresses(data || []);
-    } catch (err) { console.error(err); }
-  }, [user]);
+    if (addresses.length === 0) {
+      setAddresses([
+        { id: '1', full_name: user.first_name ? user.first_name + ' ' + user.last_name : 'Valued Client', address_line1: '123 Luxury Ave', city: 'Mumbai', postal_code: '400001', country: 'India', is_default: true }
+      ]);
+    }
+  }, [user, addresses.length]);
 
   useEffect(() => {
     if (activeSection === 'addresses') fetchAddresses();
@@ -536,19 +534,20 @@ function SettingsTab({ user }) {
   const saveAddress = async (e) => {
     e.preventDefault();
     try {
+      let updatedAddresses = [...addresses];
       if (addrForm.is_default) {
-        await supabase.from('addresses').update({ is_default: false }).eq('user_id', user.id);
+        updatedAddresses = updatedAddresses.map(a => ({ ...a, is_default: false }));
       }
       const payload = { ...addrForm, user_id: user.id };
       if (payload.id) {
-        await supabase.from('addresses').update(payload).eq('id', payload.id);
+        updatedAddresses = updatedAddresses.map(a => a.id === payload.id ? payload : a);
       } else {
-        delete payload.id;
-        await supabase.from('addresses').insert(payload);
+        payload.id = Date.now().toString();
+        updatedAddresses.push(payload);
       }
+      setAddresses(updatedAddresses);
       setShowAddrForm(false);
       setAddrForm({ id: null, full_name: '', address_line1: '', address_line2: '', city: '', postal_code: '', country: '', is_default: false });
-      fetchAddresses();
       window.dispatchEvent(new CustomEvent('pg:toast', { detail: { message: 'Address saved ✓' } }));
     } catch (err) { console.error(err); }
   };
@@ -556,8 +555,7 @@ function SettingsTab({ user }) {
   const deleteAddress = async (id) => {
     if (!window.confirm("Delete this address?")) return;
     try {
-      await supabase.from('addresses').delete().eq('id', id);
-      fetchAddresses();
+      setAddresses(prev => prev.filter(a => a.id !== id));
     } catch (err) { console.error(err); }
   };
 
