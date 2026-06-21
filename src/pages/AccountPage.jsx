@@ -10,7 +10,6 @@ import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useToast } from '../context/ToastContext';
 import { SkeletonOrderRow } from '../components/Skeletons';
-import { supabase } from '../lib/supabaseClient';
 
 
 /* ── Status badge colours ─────────────────────────────────────────────────── */
@@ -72,13 +71,17 @@ function ProfileTab({ user, token, updateProfile }) {
   return (
     <div className="max-w-xl">
       {/* Avatar */}
-      <div className="flex items-center gap-6 mb-10">
-        <div className="w-20 h-20 rounded-full bg-black flex items-center justify-center text-white text-2xl font-light tracking-widest shrink-0 select-none">
+      <div className="flex items-center gap-8 mb-16">
+        <div className="w-24 h-24 rounded-full bg-pg-onyx flex items-center justify-center text-white text-3xl font-bold tracking-widest shrink-0 shadow-2xl">
           {initials}
         </div>
         <div>
-          <p className="text-xl font-serif tracking-wide">{user.first_name} {user.last_name}</p>
-          <p className="text-sm text-gray-500 mt-1 tracking-wide">{user.email}</p>
+          <h2 className="text-3xl font-serif tracking-tight text-pg-onyx">
+            {user.first_name} {user.last_name}
+          </h2>
+          <p className="text-xs text-pg-onyx/40 mt-1 uppercase tracking-[0.2em] font-bold">
+            Member Since {new Date(user.created_at).getFullYear()}
+          </p>
         </div>
       </div>
 
@@ -138,15 +141,15 @@ function ProfileTab({ user, token, updateProfile }) {
       )}
 
       {/* Action buttons */}
-      <div className="mt-6 flex items-center gap-4">
+      <div className="mt-12">
         {editing ? (
           <>
             <button
               onClick={handleSave}
               disabled={saving}
-              className="px-8 py-3 bg-black text-white text-xs font-semibold tracking-[0.2em] uppercase hover:bg-gray-800 transition-colors disabled:opacity-50 flex items-center gap-2"
+              className="px-12 py-4 bg-pg-onyx text-white text-[10px] font-bold tracking-[0.3em] uppercase hover:bg-pg-gold transition-all duration-500 disabled:opacity-50 flex items-center gap-3 shadow-xl"
             >
-              {saving && <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />}
+              {saving && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />}
               Save Changes
             </button>
             <button
@@ -302,35 +305,27 @@ function OrderRow({ order }) {
 /* ═══════════════════════════════════════════════════════════════════════════
    ORDERS TAB
 ═══════════════════════════════════════════════════════════════════════════ */
-function OrdersTab({ user }) {
+function OrdersTab({ token }) {
   const [orders, setOrders]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState('');
 
   const fetchOrders = useCallback(async () => {
-    if (!user?.id) return;
     setLoading(true);
     setError('');
     try {
-      const { data, error: sbError } = await supabase
-        .from('orders')
-        .select(`
-          *,
-          items:order_items (
-            id, product_id, product_name, product_image_url, color, size, unit_price, quantity, line_total
-          )
-        `)
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (sbError) throw sbError;
-      setOrders(data || []);
+      const res = await fetch(`${API}/orders/`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Failed to load orders.');
+      const data = await res.json();
+      setOrders(data);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [token]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
 
@@ -450,7 +445,7 @@ function WishlistTab() {
           <div className="flex flex-col gap-2 mt-auto">
             <button
                onClick={() => handleMoveToCart(product)}
-               className="w-full bg-black text-white text-[10px] font-bold uppercase tracking-[0.2em] py-3 hover:bg-gray-800 transition-colors"
+               className="w-full bg-pg-onyx text-white text-[10px] font-bold uppercase tracking-[0.3em] py-4 hover:bg-pg-gold transition-all duration-500 shadow-lg"
             >
               Move to Bag
             </button>
@@ -752,11 +747,11 @@ export default function AccountPage() {
   return (
     <>
       {/* ── Page header ── */}
-      <section className="bg-[#f7f5f2] border-b border-gray-200 pt-28 pb-10">
-        <div className="max-w-[1200px] mx-auto px-6 lg:px-10">
-          <p className="text-[10px] font-semibold tracking-[0.25em] uppercase text-gray-400 mb-3">My Account</p>
-          <h1 className="font-serif text-3xl sm:text-4xl tracking-[0.05em] font-light text-gray-900">
-            Welcome back, {user?.first_name}
+      <section className="bg-pg-pearl border-b border-pg-onyx/5 pt-32 pb-16">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-12">
+          <p className="text-[10px] font-bold tracking-[0.4em] uppercase text-pg-onyx/40 mb-4">Account Dashboard</p>
+          <h1 className="font-serif text-4xl sm:text-6xl tracking-tight text-pg-onyx">
+            Welcome back, <span className="italic font-light opacity-80">{user?.first_name}</span>
           </h1>
         </div>
       </section>
@@ -787,13 +782,13 @@ export default function AccountPage() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-none transition-all ${
+                    className={`w-full flex items-center gap-4 px-4 py-3 text-[11px] font-bold uppercase tracking-[0.2em] transition-all duration-500 ${
                       active
-                        ? 'bg-black text-white font-semibold'
-                        : 'text-gray-600 hover:text-black hover:bg-gray-50'
+                        ? 'bg-pg-onyx text-white shadow-xl translate-x-2'
+                        : 'text-pg-onyx/40 hover:text-pg-onyx hover:bg-white'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${active ? '' : 'text-gray-400'}`} strokeWidth={1.5} />
+                    <Icon className={`w-3.5 h-3.5 ${active ? 'text-pg-gold' : 'text-current opacity-40'}`} strokeWidth={2} />
                     <span className="tracking-wide">{tab.label}</span>
                     {tab.id === 'orders' && active && (
                       <Clock className="w-3.5 h-3.5 ml-auto opacity-60" />
@@ -825,7 +820,7 @@ export default function AccountPage() {
             {/* Content */}
             <div>
               {activeTab === 'profile'  && <ProfileTab user={user} token={token} updateProfile={updateProfile} />}
-              {activeTab === 'orders'   && <OrdersTab  user={user} />}
+              {activeTab === 'orders'   && <OrdersTab  token={token} />}
               {activeTab === 'wishlist' && <WishlistTab />}
               {activeTab === 'settings' && <SettingsTab />}
             </div>

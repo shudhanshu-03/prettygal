@@ -4,8 +4,21 @@
 
 @layer base {
   body {
-    @apply antialiased bg-gray-50 text-gray-900;
+    @apply antialiased bg-pg-pearl text-pg-onyx font-sans;
   }
+
+  ::selection {
+    @apply bg-pg-gold/30 text-pg-onyx;
+  }
+}
+
+/* ── Luxury Glass Utilities ───────────────────────────────────────────────── */
+.pg-glass {
+  @apply bg-white/70 backdrop-blur-xl border border-white/20;
+}
+
+.pg-glass-dark {
+  @apply bg-black/60 backdrop-blur-xl border border-white/10;
 }
 
 /* ── Page entry animation ──────────────────────────────────────────────────── */

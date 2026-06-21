@@ -19,8 +19,6 @@ const footerLinks = {
       { name: 'About Pretty Gal', path: '/about' },
       { name: 'Sustainability', path: '/sustainability' },
       { name: 'Ethics & Craftsmanship', path: '/ethics' },
-      { name: 'Careers', path: '/careers' },
-      { name: 'Press', path: '/press' },
     ],
   },
   boutiques: {
@@ -65,7 +63,7 @@ export default function Footer() {
   };
 
   return (
-    <footer className="bg-[#111] text-white mt-0">
+    <footer className="bg-pg-onyx text-white mt-0">
 
       {/* ── NEWSLETTER SECTION ── */}
       <div className="border-b border-white/10">
@@ -78,7 +76,7 @@ export default function Footer() {
                 Newsletter
               </h3>
               <p className="text-2xl sm:text-3xl font-serif font-light tracking-wide leading-snug">
-                Stay in the world of <span className="italic text-white/80">Pretty Gal</span>
+                Stay in the world of <span className="italic text-pg-gold/80">Pretty Gal</span>
               </p>
               <p className="text-sm text-white/40 mt-3 leading-relaxed">
                 Be the first to discover new collections, exclusive events & personalized gifts.
@@ -93,15 +91,15 @@ export default function Footer() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email address"
-                  className="w-full bg-transparent border-b border-white/20 focus:border-white/60 text-white placeholder-white/30 py-4 pr-14 text-sm tracking-wide outline-none transition-all duration-500"
+                  className="w-full bg-transparent border-b border-white/20 focus:border-pg-gold text-white placeholder-white/30 py-4 pr-14 text-sm tracking-widest uppercase outline-none transition-all duration-700 font-bold"
                   required
                 />
                 <button
                   type="submit"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 p-2 text-white/40 hover:text-white transition-colors duration-300"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 p-2 text-white/40 hover:text-pg-gold transition-colors duration-300"
                   aria-label="Subscribe"
                 >
-                  <ArrowRight className="w-5 h-5 !stroke-[1.5] group-focus-within:translate-x-1 transition-transform duration-300" />
+                  <ArrowRight className="w-5 h-5 !stroke-[1.5] group-focus-within:translate-x-2 transition-transform duration-500" />
                 </button>
               </form>
               {subscribed && (
@@ -132,11 +130,11 @@ export default function Footer() {
                     <li key={link.name}>
                       <Link
                         to={link.path}
-                        className="group flex items-center text-sm text-white/60 hover:text-white transition-colors duration-300"
+                        className="group flex items-center text-[13px] text-white/60 hover:text-pg-gold transition-colors duration-300 tracking-wide"
                       >
                         <span className="relative">
                           {link.name}
-                          <span className="absolute bottom-0 left-0 w-0 h-px bg-white/40 group-hover:w-full transition-all duration-500" />
+                          <span className="absolute bottom-0 left-0 w-0 h-px bg-pg-gold group-hover:w-full transition-all duration-500" />
                         </span>
                       </Link>
                     </li>
@@ -164,7 +162,7 @@ export default function Footer() {
                     href={social.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-10 h-10 rounded-full border border-white/15 flex items-center justify-center text-white/50 hover:text-white hover:border-white/40 hover:bg-white/5 transition-all duration-300"
+                    className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center text-white/40 hover:text-pg-gold hover:border-pg-gold/40 hover:bg-white/5 transition-all duration-500"
                     aria-label={social.name}
                   >
                     <Icon className="w-4 h-4 !stroke-[1.5]" />
@@ -202,8 +200,8 @@ export default function Footer() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           
           {/* Brand + Copyright */}
-          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
-            <span className="text-sm font-serif tracking-[0.3em] uppercase text-white/30">
+          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-6">
+            <span className="text-base font-serif tracking-[0.4em] uppercase text-white/40">
               Pretty Gal
             </span>
             <span className="hidden sm:block text-white/10">|</span>

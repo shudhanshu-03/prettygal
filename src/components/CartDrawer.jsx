@@ -21,33 +21,30 @@ export default function CartDrawer() {
     >
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-pg-onyx/40 backdrop-blur-md"
         onClick={() => setCartOpen(false)}
       />
 
       {/* Drawer */}
       <div
-        className={`absolute right-0 top-0 h-full w-[480px] max-w-[95vw] bg-white shadow-2xl flex flex-col transition-transform duration-500 ease-out ${
+        className={`absolute right-0 top-0 h-full w-[480px] max-w-[95vw] bg-pg-pearl shadow-2xl flex flex-col transition-transform duration-700 ease-out border-l border-white/40 ${
           cartOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
         {/* ── Header ── */}
-        <div className="flex items-center justify-between px-8 py-7 border-b border-gray-100 shrink-0">
-          <div className="flex items-center gap-3">
-            <ShoppingBag className="w-5 h-5 !stroke-[1.5]" />
-            <h2 className="text-base font-serif tracking-[0.25em] uppercase">
-              Shopping Bag
+        <div className="flex items-center justify-between px-10 py-10 border-b border-white/40 shrink-0">
+          <div className="flex items-center gap-4">
+            <ShoppingBag className="w-5 h-5 !stroke-2 text-pg-onyx" />
+            <h2 className="text-xl font-serif tracking-[0.1em] uppercase text-pg-onyx">
+              Le Sac <span className="italic font-light opacity-60 lowercase">de shopping</span>
             </h2>
-            {itemCount > 0 && (
-              <span className="text-xs text-gray-500 tracking-wider">({itemCount})</span>
-            )}
           </div>
           <button
             onClick={() => setCartOpen(false)}
-            className="p-2 -mr-2 text-black hover:opacity-60 transition-opacity"
+            className="p-2 -mr-2 text-pg-onyx hover:text-pg-gold transition-colors duration-300"
             aria-label="Close cart"
           >
-            <X className="w-5 h-5 !stroke-[1.5]" />
+            <X className="w-6 h-6 !stroke-[1.5]" />
           </button>
         </div>
 
@@ -161,19 +158,19 @@ export default function CartDrawer() {
             </p>
 
             {/* CTA Buttons */}
-            <div className="space-y-3">
+            <div className="space-y-4">
               <button
-                className="w-full bg-black text-white text-sm uppercase tracking-[0.2em] py-4 flex items-center justify-center gap-3 hover:bg-gray-900 transition-colors"
+                className="w-full bg-pg-onyx text-white text-[10px] font-bold uppercase tracking-[0.4em] py-5 flex items-center justify-center gap-3 hover:bg-pg-gold transition-all duration-500 shadow-xl"
                 onClick={() => { setCartOpen(false); navigate('/cart'); }}
               >
                 Proceed to Checkout
-                <ArrowRight className="w-4 h-4 !stroke-[1.5]" />
+                <ArrowRight className="w-4 h-4 !stroke-2" />
               </button>
               <button
                 onClick={clearCart}
-                className="w-full text-xs text-gray-400 uppercase tracking-widest hover:text-gray-700 transition-colors py-1"
+                className="w-full text-[10px] text-pg-onyx/40 font-bold uppercase tracking-[0.2em] hover:text-pg-onyx transition-colors py-1"
               >
-                Clear Bag
+                Clear Entire Bag
               </button>
             </div>
           </div>

@@ -4,7 +4,8 @@ import { ShoppingBag, Search, User, X, ChevronRight, LogOut, Heart } from 'lucid
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
-import { supabase, getProductImageUrl } from '../lib/supabaseClient';
+
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 
 const mainCategories = [
   { 
@@ -177,7 +178,7 @@ export default function Navbar() {
     return () => window.removeEventListener('pg:open-auth', handleOpenAuth);
   }, []);
 
-  // Debounced Supabase search fetch
+  // Debounced Django API search fetch
   useEffect(() => {
     if (!searchQuery.trim()) {
       setSearchResults([]);
@@ -188,19 +189,11 @@ export default function Navbar() {
     setIsSearching(true);
     const delayDebounceFn = setTimeout(async () => {
       try {
-        const { data, error } = await supabase
-          .from('products')
-          .select('*, categories(name)')
-          .ilike('name', `%${searchQuery}%`)
-          .limit(10);
-
-        if (error) throw error;
-
-        setSearchResults(data.map(p => ({
-          ...p,
-          image: getProductImageUrl(p.image_url),
-          category_name: p.categories?.name
-        })));
+        const res = await fetch(`${API}/products/?search=${encodeURIComponent(searchQuery)}`);
+        if (!res.ok) throw new Error('Search failed');
+        const data = await res.json();
+        // Django DRF paginated response returns .results
+        setSearchResults((data.results || []).slice(0, 10));
       } catch (err) {
         console.error("Search fetch error:", err);
       } finally {
@@ -240,21 +233,21 @@ export default function Navbar() {
 
       {/* ── Main Header Navbar ── */}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-in-out border-b ${
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-700 ease-in-out border-b ${
           (scrolled || !isHomePage) 
-            ? 'bg-white/95 backdrop-blur-sm shadow-sm border-gray-100' 
+            ? 'pg-glass shadow-sm border-white/40' 
             : 'bg-transparent border-transparent'
         }`}
       >
-        <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
-          <div className="flex items-center justify-between h-20 sm:h-24">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between py-3 sm:py-0 sm:h-24 gap-y-3 sm:gap-y-0">
 
             {/* ── LEFT: Menu & Search Controls ── */}
-            <div className="flex items-center gap-6 flex-1">
+            <div className="flex items-center gap-5 sm:gap-6 flex-1 order-2 sm:order-1">
               <button
                 onClick={() => setMenuOpen(true)}
-                className={`transition-colors duration-500 hover:opacity-70 ${
-                  (scrolled || !isHomePage) ? 'text-black' : 'text-white'
+                className={`transition-colors duration-700 hover:text-pg-gold ${
+                  (scrolled || !isHomePage) ? 'text-pg-onyx' : 'text-pg-onyx sm:text-white'
                 }`}
                 aria-label="Toggle menu"
               >
@@ -263,8 +256,8 @@ export default function Navbar() {
 
               <button
                 onClick={() => setSearchOpen(true)}
-                className={`transition-colors duration-500 hover:opacity-70 ${
-                  (scrolled || !isHomePage) ? 'text-black' : 'text-white'
+                className={`transition-colors duration-700 hover:text-pg-gold ${
+                  (scrolled || !isHomePage) ? 'text-pg-onyx' : 'text-pg-onyx sm:text-white'
                 }`}
                 aria-label="Search"
               >
@@ -273,18 +266,18 @@ export default function Navbar() {
             </div>
 
             {/* ── CENTER: Brand Name & Subtext ── */}
-            <div className="flex-shrink-0 flex flex-col items-center">
+            <div className="flex-shrink-0 flex flex-col items-center w-full sm:w-auto order-1 sm:order-2">
               <Link to="/" className="text-center group">
                 <h1
-                  className={`text-2xl sm:text-3xl tracking-[0.5em] font-light transition-colors duration-500 uppercase font-serif ${
-                    (scrolled || !isHomePage) ? 'text-black' : 'text-white'
+                  className={`text-2xl sm:text-3xl tracking-[0.6em] font-light transition-colors duration-700 uppercase font-serif ${
+                    (scrolled || !isHomePage) ? 'text-pg-onyx' : 'text-pg-onyx sm:text-white'
                   }`}
                 >
                   PRETTY GAL
                 </h1>
                 <p 
                   className={`text-[10px] sm:text-xs tracking-[0.2em] font-light italic transition-colors duration-500 mt-1 lowercase ${
-                    (scrolled || !isHomePage) ? 'text-gray-500' : 'text-white/70'
+                    (scrolled || !isHomePage) ? 'text-gray-500' : 'text-gray-500 sm:text-white/70'
                   }`}
                 >
                   always & forever
@@ -293,21 +286,21 @@ export default function Navbar() {
             </div>
 
             {/* ── RIGHT: User + Cart ── */}
-            <div className="flex items-center gap-6 flex-1 justify-end">
+            <div className="flex items-center gap-5 sm:gap-6 flex-1 justify-end order-3">
               <button
                 onClick={() => user ? navigate('/account') : setAuthPanelOpen(true)}
-                className={`transition-colors duration-300 hover:opacity-70 ${
-                  (scrolled || !isHomePage) ? 'text-black' : 'text-white'
+                className={`transition-colors duration-500 hover:text-pg-gold ${
+                  (scrolled || !isHomePage) ? 'text-pg-onyx' : 'text-pg-onyx sm:text-white'
                 }`}
                 aria-label={user ? 'My Account' : 'Account'}
               >
                 {user ? (
                   // Show user initials circle when logged in
                   <span
-                    className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[11px] font-bold tracking-wider border ${
+                    className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[10px] font-bold tracking-widest border transition-colors ${
                       (scrolled || !isHomePage)
-                        ? 'border-black text-black'
-                        : 'border-white text-white'
+                        ? 'border-pg-onyx text-pg-onyx group-hover:border-pg-gold group-hover:text-pg-gold'
+                        : 'border-pg-onyx text-pg-onyx sm:border-white sm:text-white'
                     }`}
                   >
                      {user.user_metadata?.first_name?.[0]?.toUpperCase()}{user.user_metadata?.last_name?.[0]?.toUpperCase()}
@@ -320,15 +313,15 @@ export default function Navbar() {
               {user && (
                 <Link
                   to="/account?tab=wishlist"
-                  className={`relative transition-colors duration-300 hover:opacity-70 ${
-                    (scrolled || !isHomePage) ? 'text-black' : 'text-white'
+                  className={`relative transition-colors duration-500 hover:text-pg-gold ${
+                    (scrolled || !isHomePage) ? 'text-pg-onyx' : 'text-pg-onyx sm:text-white'
                   }`}
                   aria-label="Wishlist"
                 >
-                  <Heart className={`w-5 h-5 !stroke-[1.5] ${wishlistItems.length > 0 ? 'fill-[#ff4b4b] text-[#ff4b4b]' : ''}`} />
+                  <Heart className={`w-5 h-5 !stroke-[1.5] ${wishlistItems.length > 0 ? 'fill-pg-gold text-pg-gold' : ''}`} />
                   {wishlistItems.length > 0 && (
-                    <span className={`absolute -top-1.5 -right-2 min-w-[15px] h-4 px-1 flex items-center justify-center text-[9px] font-bold text-white rounded-full transition-all duration-300 scale-100 ${
-                      (scrolled || !isHomePage) ? 'bg-[#ff4b4b]' : 'bg-white !text-[#ff4b4b] shadow-sm'
+                    <span className={`absolute -top-1.5 -right-2 min-w-[15px] h-4 px-1 flex items-center justify-center text-[8px] font-bold text-white rounded-full transition-all duration-500 scale-100 ${
+                      (scrolled || !isHomePage) ? 'bg-pg-gold' : 'bg-pg-gold sm:bg-white sm:!text-pg-gold shadow-sm'
                     }`}>
                       {wishlistItems.length}
                     </span>
@@ -338,15 +331,15 @@ export default function Navbar() {
 
               <button
                 onClick={() => setCartOpen(true)}
-                className={`relative transition-colors duration-300 hover:opacity-70 ${
-                  (scrolled || !isHomePage) ? 'text-black' : 'text-white'
+                className={`relative transition-colors duration-500 hover:text-pg-gold ${
+                  (scrolled || !isHomePage) ? 'text-pg-onyx' : 'text-pg-onyx sm:text-white'
                 }`}
                 aria-label="Open cart"
               >
                 <ShoppingBag className="w-5 h-5 !stroke-[1.5]" />
                 {itemCount > 0 && (
-                  <span className={`absolute -top-1.5 -right-2 w-4 h-4 flex items-center justify-center text-[9px] font-bold text-white rounded-full transition-all duration-300 scale-100 ${
-                    (scrolled || !isHomePage) ? 'bg-black' : 'bg-white/90 !text-black shadow-sm'
+                  <span className={`absolute -top-1.5 -right-2 w-4 h-4 flex items-center justify-center text-[8px] font-bold text-white rounded-full transition-all duration-500 scale-100 ${
+                    (scrolled || !isHomePage) ? 'bg-pg-onyx' : 'bg-pg-onyx sm:bg-white/90 sm:!text-pg-onyx shadow-sm'
                   }`}>
                     {itemCount > 9 ? '9+' : itemCount}
                   </span>
@@ -372,7 +365,7 @@ export default function Navbar() {
         
         {/* Search Panel Dropping from Top */}
         <div 
-          className={`absolute top-0 left-0 w-full bg-white shadow-2xl transition-transform duration-500 ease-in-out px-6 lg:px-10 pt-16 pb-12 ${
+          className={`absolute top-0 left-0 w-full bg-pg-pearl shadow-2xl transition-transform duration-700 ease-in-out px-6 lg:px-10 pt-16 pb-12 ${
             searchOpen ? 'translate-y-0' : '-translate-y-full'
           }`}
         >
@@ -380,18 +373,18 @@ export default function Navbar() {
             {/* Close Button */}
             <button 
               onClick={() => setSearchOpen(false)}
-              className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-500 hover:text-black transition-colors"
+              className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 hover:text-pg-onyx transition-colors"
             >
               <X className="w-6 h-6 !stroke-[1.5]" />
             </button>
             
             {/* Search Input */}
-            <div className="flex items-center border-b-2 border-black pb-4 pr-12">
-              <Search className="w-6 h-6 mr-4 text-black !stroke-[1.5]" />
+            <div className="flex items-center border-b-[1.5px] border-pg-onyx pb-4 pr-12">
+              <Search className="w-6 h-6 mr-4 text-pg-onyx !stroke-[1.5]" />
               <input 
                 type="text" 
                 placeholder="What are you looking for?" 
-                className="w-full text-2xl font-serif text-black placeholder-gray-400 focus:outline-none bg-transparent"
+                className="w-full text-2xl font-serif text-pg-onyx placeholder-gray-300 focus:outline-none bg-transparent uppercase tracking-tight"
                 autoFocus={searchOpen}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -408,7 +401,7 @@ export default function Navbar() {
                       <button 
                         key={term} 
                         onClick={() => setSearchQuery(term)} 
-                        className="px-5 py-2.5 rounded-full border border-gray-300 text-sm font-medium text-[#333] hover:border-black transition-colors"
+                        className="px-6 py-2.5 rounded-full border border-gray-200 text-[11px] font-bold tracking-widest uppercase text-pg-onyx hover:border-pg-gold hover:text-pg-gold transition-all duration-300"
                       >
                         {term}
                       </button>
@@ -476,12 +469,12 @@ export default function Navbar() {
         
         {/* Drawer Panels Wrapper */}
         <div
-          className={`absolute left-0 top-0 h-full flex transition-transform duration-500 ease-out z-[70] ${
+          className={`absolute left-0 top-0 h-full flex transition-transform duration-700 ease-out z-[70] ${
             menuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           {/* ── Main Menu ── */}
-          <div className="w-[440px] max-w-[90vw] shrink-0 h-full bg-white shadow-2xl flex flex-col relative z-20 border-r border-gray-100">
+          <div className="w-[480px] max-w-[90vw] shrink-0 h-full bg-pg-pearl shadow-2xl flex flex-col relative z-20 border-r border-white/40">
             {/* Header */}
             <div className="flex items-center px-6 py-6 border-b border-gray-200">
               <button
@@ -502,15 +495,15 @@ export default function Navbar() {
                     <button
                       key={item.name}
                       onClick={() => setActiveSubMenu(activeSubMenu?.name === item.name ? null : item)}
-                      className="flex items-center justify-between py-3.5 group w-full text-left"
+                      className="flex items-center justify-between py-4 group w-full text-left"
                     >
-                      <span className={`text-[17px] font-medium tracking-wide group-hover:underline decoration-1 underline-offset-4 ${
-                         activeSubMenu?.name === item.name ? 'text-black underline' : 'text-[#222]'
+                      <span className={`text-[19px] font-serif tracking-[0.05em] transition-all duration-300 group-hover:text-pg-gold ${
+                         activeSubMenu?.name === item.name ? 'text-pg-gold' : 'text-pg-onyx'
                       }`}>
                         {item.name}
                       </span>
-                      <ChevronRight className={`w-4 h-4 transition-transform duration-300 !stroke-2 ${
-                         activeSubMenu?.name === item.name ? 'text-black opacity-100' : 'text-gray-400 group-hover:text-black hover:!opacity-100'
+                      <ChevronRight className={`w-4 h-4 transition-all duration-300 !stroke-2 ${
+                         activeSubMenu?.name === item.name ? 'text-pg-gold rotate-90' : 'text-gray-300 group-hover:text-pg-gold'
                       }`} />
                     </button>
                   ) : (
@@ -544,26 +537,27 @@ export default function Navbar() {
                 </Link>
               </div>
 
-              {/* Accessibility Toggle */}
-              <div className="px-6 flex items-center justify-between mb-8">
-                <span className="text-sm font-semibold text-[#222]">Accessibility</span>
-                <button 
-                  className="w-12 h-6 bg-[#333] rounded-full relative flex items-center px-1 shrink-0"
-                  aria-label="Toggle accessibility"
-                >
-                  <div className="w-4 h-4 bg-white rounded-full absolute right-1"></div>
-                </button>
-              </div>
+
             </div>
           </div>
 
-          {/* ── Sub Menu Panel (Side by Side) ── */}
-          <div className={`w-[440px] max-w-[90vw] shrink-0 h-full bg-[#fcfcfc] shadow-2xl flex flex-col relative z-10 transition-transform duration-500 ease-out border-r border-[#eee] ${
-            activeSubMenu ? 'translate-x-0' : '-translate-x-full'
+          {/* ── Sub Menu Panel (Side by Side Desktop / Overlay Mobile) ── */}
+          <div className={`w-[480px] max-w-[90vw] shrink-0 h-full bg-[#f9f9f9] shadow-2xl md:shadow-inner flex flex-col absolute md:relative left-0 top-0 z-30 md:z-10 transition-transform duration-700 ease-out border-r border-white/20 ${
+            activeSubMenu ? 'translate-x-0' : '-translate-x-full md:-translate-x-full'
           }`}>
-            <div className="flex-grow overflow-y-auto w-full pt-20 pb-12">
+            <div className="flex-grow overflow-y-auto w-full pt-8 md:pt-20 pb-12">
               {activeSubMenu && (
-                <div className="px-10">
+                <div className="px-6 md:px-10">
+                  {/* Mobile Back Button */}
+                  <button 
+                    onClick={() => setActiveSubMenu(null)}
+                    className="md:hidden flex items-center gap-2 mb-8 text-black hover:opacity-70 transition-opacity"
+                  >
+                    <ChevronRight className="w-5 h-5 rotate-180 !stroke-[1.5]" />
+                    <span className="text-sm font-semibold tracking-wide">Back</span>
+                  </button>
+                  <h3 className="md:hidden text-2xl font-serif tracking-widest uppercase mb-6 text-pg-onyx">{activeSubMenu.name}</h3>
+                  
                   <div className="space-y-4">
                     {activeSubMenu.subCategories.map(sub => (
                       <Link
@@ -603,14 +597,14 @@ export default function Navbar() {
         
         {/* Drawer Panel (Slides from Right) */}
         <div
-          className={`absolute right-0 top-0 h-full w-[440px] max-w-[90vw] bg-white shadow-2xl transition-transform duration-500 ease-out flex flex-col ${
+          className={`absolute right-0 top-0 h-full w-[480px] max-w-[90vw] bg-pg-pearl shadow-2xl transition-transform duration-700 ease-out flex flex-col ${
             authPanelOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-8 py-8 border-b border-gray-100">
-            <h2 className="text-xl font-serif tracking-widest uppercase">
-               {user ? `Welcome, ${user.user_metadata?.first_name}` : authMode === 'login' ? 'Sign In' : 'Create Account'}
+          <div className="flex items-center justify-between px-10 py-10 border-b border-white/40">
+            <h2 className="text-2xl font-serif tracking-[0.1em] uppercase text-pg-onyx">
+               {user ? `Welcome, ${user.user_metadata?.first_name}` : authMode === 'login' ? 'Sign In' : 'Join Pretty Gal'}
             </h2>
             <button
               onClick={() => setAuthPanelOpen(false)}
@@ -627,8 +621,8 @@ export default function Navbar() {
               /* ── LOGGED-IN VIEW ── */
               <div className="space-y-8">
                 {/* Avatar + name */}
-                <div className="flex items-center gap-4 pb-6 border-b border-gray-100">
-                  <div className="w-14 h-14 rounded-full bg-black flex items-center justify-center text-white text-lg font-semibold tracking-widest shrink-0">
+                <div className="flex items-center gap-6 pb-8 border-b border-white/40">
+                  <div className="w-16 h-16 rounded-full bg-pg-onyx flex items-center justify-center text-white text-xl font-bold tracking-widest shrink-0 shadow-lg">
                     {user.user_metadata?.first_name?.[0]?.toUpperCase()}{user.user_metadata?.last_name?.[0]?.toUpperCase()}
                   </div>
                   <div>
@@ -666,12 +660,12 @@ export default function Navbar() {
                 </div>
 
                 {/* Sign out */}
-                <div className="pt-4">
+                <div className="pt-8 border-t border-white/40 mt-8">
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-3 text-sm font-semibold uppercase tracking-widest text-gray-500 hover:text-black transition-colors group"
+                    className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.2em] text-gray-400 hover:text-pg-onyx transition-all duration-300 group"
                   >
-                    <LogOut className="w-4 h-4 !stroke-[1.5] group-hover:translate-x-0.5 transition-transform" />
+                    <LogOut className="w-4 h-4 !stroke-[2] group-hover:translate-x-1 transition-transform" />
                     Sign Out
                   </button>
                 </div>
@@ -736,11 +730,11 @@ export default function Navbar() {
                     <p className="text-xs text-red-600 tracking-wide">{authError}</p>
                   )}
 
-                  <div className="pt-4">
+                  <div className="pt-8">
                     <button
                       type="submit"
                       disabled={authLoading}
-                      className="w-full bg-black text-white uppercase tracking-widest text-sm py-4 hover:bg-gray-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
+                      className="w-full bg-pg-onyx text-white uppercase tracking-[0.3em] text-[11px] font-bold py-5 hover:bg-pg-gold transition-all duration-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-xl"
                     >
                       {authLoading ? (
                         <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

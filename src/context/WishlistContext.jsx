@@ -1,51 +1,35 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
-import { supabase, getProductImageUrl } from '../lib/supabaseClient';
 
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 const WishlistContext = createContext(null);
 
 export function WishlistProvider({ children }) {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const { showToast } = useToast();
   const [wishlistItems, setWishlistItems] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // ─── Fetch wishlist from Supabase ────────────────────────────────────────
   const fetchWishlist = useCallback(async () => {
-    if (!user) {
+    if (!token) {
       setWishlistItems([]);
       return;
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('wishlists')
-        .select(`
-          product_id,
-          products (
-            *,
-            categories (name, slug)
-          )
-        `)
-        .eq('user_id', user.id);
-
-      if (error) throw error;
-      
-      const items = data.map(d => ({
-        ...d.products,
-        id: d.products.id,
-        image: getProductImageUrl(d.products.image_url),
-        category_name: d.products.categories?.name,
-        category_slug: d.products.categories?.slug
-      }));
-      setWishlistItems(items);
+      const res = await fetch(`${API}/wishlist/`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Failed to load wishlist');
+      const data = await res.json();
+      setWishlistItems(data.products || []);
     } catch (err) {
       console.error('Failed to fetch wishlist:', err);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [token]);
 
   useEffect(() => {
     fetchWishlist();
@@ -53,7 +37,7 @@ export function WishlistProvider({ children }) {
 
   // ─── Toggle Wishlist ───────────────────────────────────────────────────────
   const toggleWishlist = async (product) => {
-    if (!user) {
+    if (!token) {
       window.dispatchEvent(new CustomEvent('pg:toast', {
         detail: { message: 'Sign in to save items to your wishlist', type: 'info' }
       }));
@@ -65,25 +49,23 @@ export function WishlistProvider({ children }) {
 
     try {
       if (isWishlisted) {
-        // Remove
-        const { error } = await supabase
-          .from('wishlists')
-          .delete()
-          .eq('user_id', user.id)
-          .eq('product_id', product.id);
-
-        if (error) throw error;
+        const res = await fetch(`${API}/wishlist/${product.id}/`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error('Failed to remove');
         setWishlistItems(prev => prev.filter(item => item.id !== product.id));
         showToast('Removed from your wishlist');
       } else {
-        // Add
-        const { error } = await supabase
-          .from('wishlists')
-          .insert({ user_id: user.id, product_id: product.id });
-
-        if (error) throw error;
-        
-        // Optimistic / re-fetch
+        const res = await fetch(`${API}/wishlist/`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}` 
+          },
+          body: JSON.stringify({ product_id: product.id })
+        });
+        if (!res.ok) throw new Error('Failed to add');
         setWishlistItems(prev => [...prev, product]);
         showToast('Added to your wishlist ♥');
       }
@@ -94,15 +76,13 @@ export function WishlistProvider({ children }) {
   };
 
   const removeFromWishlist = async (id) => {
-    if (!user) return;
+    if (!token) return;
     try {
-      const { error } = await supabase
-        .from('wishlists')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('product_id', id);
-
-      if (error) throw error;
+      const res = await fetch(`${API}/wishlist/${id}/`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Failed to remove');
       setWishlistItems(prev => prev.filter(item => item.id !== id));
       showToast('Removed from wishlist');
     } catch (err) {

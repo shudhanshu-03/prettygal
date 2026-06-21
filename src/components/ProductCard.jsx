@@ -32,7 +32,7 @@ export default function ProductCard({ product }) {
   return (
     <Link
       to={`/products/${product.id}`}
-      className="group bg-white flex flex-col h-full transition-all duration-500 cursor-pointer relative"
+      className="group bg-pg-pearl flex flex-col h-full transition-all duration-700 cursor-pointer relative"
     >
       {/* Image Container */}
       <div className="relative aspect-[3/4] overflow-hidden bg-[#F9F9F9]">
@@ -51,36 +51,36 @@ export default function ProductCard({ product }) {
         {/* Wishlist Heart Overlay */}
         <button
           onClick={handleWishlist}
-          className="absolute top-4 right-4 z-10 p-2.5 rounded-full bg-white/80 backdrop-blur-md shadow-sm border border-white/50 transition-all duration-300 hover:scale-110 hover:bg-white flex items-center justify-center group/heart"
+          className="absolute top-4 right-4 z-10 p-3 rounded-full bg-white/20 backdrop-blur-md border border-white/30 transition-all duration-500 hover:scale-110 hover:bg-white flex items-center justify-center group/heart"
           aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
         >
           <Heart 
-            className={`w-4 h-4 transition-all duration-300 ${
+            className={`w-3.5 h-3.5 transition-all duration-500 ${
               isWishlisted 
-                ? 'fill-[#ff4b4b] text-[#ff4b4b] pg-heart-active' 
-                : 'text-gray-400 group-hover/heart:text-gray-900'
+                ? 'fill-pg-gold text-pg-gold pg-heart-active' 
+                : 'text-white/40 group-hover/heart:text-pg-onyx'
             }`} 
             strokeWidth={isWishlisted ? 0 : 2}
           />
         </button>
 
         {/* Quick Add Overlay */}
-        <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end justify-center pb-6">
+        <div className="absolute inset-0 bg-pg-onyx/0 group-hover:bg-pg-onyx/20 transition-all duration-700 flex items-center justify-center opacity-0 group-hover:opacity-100">
           <button
             onClick={handleQuickAdd}
-            className={`backdrop-blur-sm text-[10px] font-bold uppercase tracking-[0.2em] px-6 py-3 rounded-full shadow-sm transition-all duration-300 transform translate-y-4 group-hover:translate-y-0 ${
+            className={`backdrop-blur-xl text-[9px] font-bold uppercase tracking-[0.3em] px-10 py-4 shadow-2xl transition-all duration-500 transform translate-y-8 group-hover:translate-y-0 border border-white/40 ${
               added
-                ? 'bg-[#1a3a26] text-white'
-                : 'bg-white/90 text-black hover:bg-black hover:text-white'
+                ? 'bg-pg-gold text-white border-pg-gold'
+                : 'bg-white/10 text-white hover:bg-white hover:text-pg-onyx'
             }`}
           >
             {added ? (
               <span className="flex items-center gap-2">
-                <Check className="w-3 h-3" strokeWidth={2.5} />
+                <Check className="w-3" strokeWidth={3} />
                 Added
               </span>
             ) : (
-              'Add to Bag'
+              'Quick Add'
             )}
           </button>
         </div>
@@ -88,13 +88,13 @@ export default function ProductCard({ product }) {
 
       {/* Content */}
       <div className="pt-4 flex flex-col flex-grow text-center">
-        <h3 className="text-sm font-medium text-gray-900 tracking-wide uppercase mb-1 group-hover:text-gray-600 transition-colors">
+        <h3 className="text-[11px] font-bold text-pg-onyx tracking-[0.2em] uppercase mb-1 group-hover:text-pg-gold transition-colors duration-500">
           {product.name}
         </h3>
-        <p className="text-[11px] text-gray-400 italic mb-2 font-serif">
-          {product.category_name || 'New Collection'}
+        <p className="text-[10px] text-pg-onyx/40 uppercase tracking-[0.1em] mb-4">
+          {product.category_name || 'Design Collection'}
         </p>
-        <p className="text-sm font-semibold text-black tracking-wider mt-auto">
+        <p className="text-[12px] font-serif italic text-pg-onyx/80 tracking-widest mt-auto border-t border-pg-onyx/5 pt-4">
           ${parseFloat(product.price || 0).toFixed(2)}
         </p>
       </div>

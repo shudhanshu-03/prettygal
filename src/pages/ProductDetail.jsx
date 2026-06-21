@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { supabase, getProductImageUrl } from '../lib/supabaseClient';
+const API = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
 import {
   ChevronRight, ShoppingBag, Check, Plus, Minus,
   ChevronDown, Truck, RefreshCw, Ruler, Heart
@@ -132,51 +132,36 @@ export default function ProductDetail() {
       setAdded(false);
       setSizeError(false);
 
-      // Fetch main product
-      const { data: p, error: pError } = await supabase
-        .from('products')
-        .select('*, categories!inner(name, slug)')
-        .eq('id', productId)
-        .single();
+      try {
+        // Fetch main product
+        const res = await fetch(`${API}/products/${productId}/`);
+        if (!res.ok) {
+          throw new Error('Product not found');
+        }
+        const p = await res.json();
 
-      if (pError || !p) {
-        console.error('Supabase Product Fetch Error:', pError);
+        setProduct(p);
+        
+        const colors = parseColors(p.color);
+        const sizes  = parseSizes(p.size);
+        if (colors.length === 1) setSelectedColor(colors[0]);
+        if (sizes.length <= 1) setSelectedSize(sizes[0] ?? null);
+
+        // Fetch related products (same category, exclude self)
+        const relRes = await fetch(`${API}/products/?category=${p.category_slug}`);
+        if (relRes.ok) {
+          const relData = await relRes.json();
+          const filtered = (relData.results || [])
+            .filter(r => String(r.id) !== String(productId))
+            .slice(0, 4);
+          setRelated(filtered);
+        }
+      } catch (err) {
+        console.error('Fetch Error:', err);
         setProduct(null);
+      } finally {
         setLoading(false);
-        return;
       }
-
-      const formattedProduct = {
-        ...p,
-        image: getProductImageUrl(p.image_url),
-        category_name: p.categories.name,
-        category_slug: p.categories.slug
-      };
-
-      setProduct(formattedProduct);
-      
-      const colors = parseColors(p.color);
-      const sizes  = parseSizes(p.size);
-      if (colors.length === 1) setSelectedColor(colors[0]);
-      if (sizes.length <= 1) setSelectedSize(sizes[0] ?? null);
-
-      // Fetch related products (same category, exclude self)
-      const { data: rel, error: rError } = await supabase
-        .from('products')
-        .select('*, categories!inner(name, slug)')
-        .eq('categories.slug', p.categories.slug)
-        .neq('id', productId)
-        .limit(4);
-
-      if (!rError && rel) {
-        setRelated(rel.map(r => ({
-          ...r,
-          image: getProductImageUrl(r.image_url),
-          category_name: r.categories.name
-        })));
-      }
-
-      setLoading(false);
     };
 
     loadProductData();

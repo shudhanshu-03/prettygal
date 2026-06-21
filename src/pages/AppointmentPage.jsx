@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Calendar, Clock, MapPin, Scissors, Sparkles, ShoppingBag } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 
@@ -41,20 +40,8 @@ export default function AppointmentPage() {
     setIsSubmitting(true);
     
     try {
-      const { error } = await supabase
-        .from('appointments')
-        .insert({
-          boutique: formData.boutique,
-          service: formData.service,
-          appointment_date: formData.date,
-          appointment_time: formData.time,
-          name: formData.name,
-          email: formData.email,
-          user_id: user ? user.id : null,
-        });
-
-      if (error) throw error;
-      
+      // Mock network request
+      await new Promise(resolve => setTimeout(resolve, 1000));
       nextStep(); // Go to success step
     } catch (error) {
       console.error('Error booking appointment:', error);
